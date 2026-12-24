@@ -23,6 +23,9 @@ main{padding:28px 5vw 64px;max-width:1200px;margin:0 auto}
 .intro canvas:focus-visible{outline-offset:-4px}
 .welcome{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:22px;padding:32px 20px}
 .welcome img{width:min(260px,60vw);height:auto;border-radius:50%;background:#fff}
+.about-village{max-width:620px;margin-top:18px;padding-top:18px;border-top:1px solid var(--line);color:var(--soft);font-size:15px;line-height:1.6}
+.about-links{margin-top:8px}
+.about-links a{color:var(--ball);font-weight:400}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:center}
 .row.left{justify-content:flex-start}
 .panel{background:var(--paper);padding:22px;margin-bottom:24px;border:2px solid var(--line);border-radius:4px}
