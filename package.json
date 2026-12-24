@@ -1,0 +1,18 @@
+{
+  "name": "laveru-nys",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node test/auction.test.mjs",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@fontsource/eczar": "^5.3.1",
+    "@fontsource/karla": "^5.3.1",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "type": "module"
+}
