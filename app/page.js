@@ -23,9 +23,7 @@ export default function Home() {
         <footer className="about-village">
           <p>
             Hosted by <strong>Netaji Yuvajanasangam Laveru (LAVERU_NYS)</strong> in{' '}
-            <strong>Laveru</strong> village &amp; mandal headquarters, Srikakulam district, Andhra Pradesh
-            (532407) — celebrating our Pedda Gedda river-basin community, cooperative handloom heritage, and
-            youth cricket.
+            <strong>Laveru</strong> village.
           </p>
           {INSTAGRAM_URL && (
             <p className="about-links">
