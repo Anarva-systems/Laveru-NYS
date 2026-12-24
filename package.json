@@ -2,7 +2,7 @@
   "name": "laveru-nys",
   "version": "1.0.0",
   "scripts": {
-    "test": "node test/auction.test.mjs",
+    "test": "node --test test/auction.test.mjs test/tripleTap.test.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start"

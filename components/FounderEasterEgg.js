@@ -1,7 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { createTripleTapDetector } from '../lib/tripleTap';
 import styles from './FounderEasterEgg.module.css';
+
+const INTERACTIVE_SELECTOR =
+  'a, button, input, select, textarea, label, [role="button"], [role="link"], [contenteditable="true"], .intro';
 
 const ICON_PROPS = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
 
@@ -59,30 +63,51 @@ const SOCIAL_LINKS = [
   },
 ];
 
-// Triple-tap/click anywhere within 600ms between taps to open the founder card.
+// Three clean taps in the same spot within 900ms (max 450ms apart) on non-interactive space.
 export default function FounderEasterEgg() {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    let clickCount = 0;
-    let lastClickTime = 0;
+    if (isOpen) return;
 
-    const handleTap = (e) => {
-      if (isOpen || !e.isPrimary) return;
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      const now = Date.now();
-      if (now - lastClickTime > 600) clickCount = 1;
-      else clickCount++;
-      lastClickTime = now;
+    const detector = createTripleTapDetector();
+    const isIgnored = (target) => target instanceof Element && Boolean(target.closest(INTERACTIVE_SELECTOR));
+    const toPoint = (e) => ({
+      pointerId: e.pointerId,
+      isPrimary: e.isPrimary,
+      pointerType: e.pointerType,
+      button: e.button,
+      x: e.clientX,
+      y: e.clientY,
+      time: performance.now(),
+      ignored: isIgnored(e.target),
+    });
 
-      if (clickCount === 3) {
-        setIsOpen(true);
-        clickCount = 0;
-      }
+    const handleDown = (e) => detector.onPointerDown(toPoint(e));
+    const handleMove = (e) => detector.onPointerMove({ pointerId: e.pointerId, x: e.clientX, y: e.clientY });
+    const handleUp = (e) => {
+      if (detector.onPointerUp(toPoint(e))) setIsOpen(true);
     };
+    const handleCancel = () => detector.onPointerCancel();
+    const handleReset = () => detector.reset();
 
-    window.addEventListener('pointerdown', handleTap, { passive: true });
-    return () => window.removeEventListener('pointerdown', handleTap);
+    window.addEventListener('pointerdown', handleDown, { passive: true });
+    window.addEventListener('pointermove', handleMove, { passive: true });
+    window.addEventListener('pointerup', handleUp, { passive: true });
+    window.addEventListener('pointercancel', handleCancel, { passive: true });
+    window.addEventListener('scroll', handleReset, { passive: true, capture: true });
+    window.addEventListener('blur', handleReset);
+    document.addEventListener('visibilitychange', handleReset);
+
+    return () => {
+      window.removeEventListener('pointerdown', handleDown);
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleCancel);
+      window.removeEventListener('scroll', handleReset, { capture: true });
+      window.removeEventListener('blur', handleReset);
+      document.removeEventListener('visibilitychange', handleReset);
+    };
   }, [isOpen]);
 
   useEffect(() => {
