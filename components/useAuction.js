@@ -8,7 +8,9 @@ async function call(url, body) {
   return data;
 }
 
-// Keeps the screen live by asking the server every 1.5 seconds.
+const meKeyOf = (me) => (!me ? 'g' : me.role === 'captain' ? `c:${me.teamId}` : 'a');
+
+// Keeps the screen live by asking the server every 1.5 seconds (pauses when tab is hidden).
 export default function useAuction() {
   const [data, setData] = useState(null);
   const [offset, setOffset] = useState(0);
@@ -16,21 +18,44 @@ export default function useAuction() {
   const [offline, setOffline] = useState(false);
   const busy = useRef(false);
   const versionRef = useRef(-1);
+  const meKeyRef = useRef('');
+  const offsetRef = useRef(0);
+
   const accept = useCallback((next) => {
+    if (typeof next.serverNow === 'number') {
+      const nextOffset = next.serverNow - Date.now();
+      if (Math.abs(nextOffset - offsetRef.current) > 150) {
+        offsetRef.current = nextOffset;
+        setOffset(nextOffset);
+      }
+    }
+    if (next.unchanged) return;
     if (next.version < versionRef.current) return;
     versionRef.current = next.version;
-    if (typeof next.serverNow === 'number') setOffset(next.serverNow - Date.now());
+    meKeyRef.current = meKeyOf(next.me);
     setData(next);
   }, []);
+
   const refresh = useCallback(async () => {
-    try { accept(await call('/api/state')); setOffline(false); } catch { setOffline(true); }
+    const query = versionRef.current >= 0 ? `?v=${versionRef.current}&m=${encodeURIComponent(meKeyRef.current)}` : '';
+    try { accept(await call(`/api/state${query}`)); setOffline(false); } catch { setOffline(true); }
   }, [accept]);
 
   useEffect(() => {
     let stop = false, timer;
-    const loop = async () => { await refresh(); if (!stop) timer = setTimeout(loop, 1500); };
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!stop && !document.hidden) timer = setTimeout(loop, 1500);
+    };
+    const loop = async () => {
+      if (stop || document.hidden) return;
+      await refresh();
+      schedule();
+    };
+    const onVisibility = () => { if (!document.hidden) loop(); else clearTimeout(timer); };
+    document.addEventListener('visibilitychange', onVisibility);
     loop();
-    return () => { stop = true; clearTimeout(timer); };
+    return () => { stop = true; clearTimeout(timer); document.removeEventListener('visibilitychange', onVisibility); };
   }, [refresh]);
 
   // runs one action; returns true if the server accepted it
@@ -39,7 +64,8 @@ export default function useAuction() {
     busy.current = true; setMessage('');
     try {
       const result = await call(url, body);
-      if (result.version !== undefined) accept(result); else { versionRef.current = -1; setData(null); await refresh(); }
+      if (result.version !== undefined) accept(result);
+      else { versionRef.current = -1; meKeyRef.current = ''; setData(null); await refresh(); }
       return true;
     } catch (e) { setMessage(e.message); refresh(); return false; }
     finally { busy.current = false; }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyState, apply, view, maxBid, purse } from '../lib/rules.js';
+import { emptyState, apply, view, maxBid, purse, checkPinAsync, isValidSession } from '../lib/rules.js';
 
 const admin = { role: 'admin' };
 function setup() {
@@ -72,4 +72,29 @@ test('bidding timer starts, resets on bid, blocks late bids, and can be disabled
   assert.equal(s.current.endsAt, null);
   assert.throws(() => go({ type: 'resetTimer' }), /turned off/);
   assert.throws(() => go({ type: 'setTimer', bidSeconds: 10 }, a), /Only the admin/);
+});
+
+test('async pin check, session revocation, and single-pass view stats', async () => {
+  const { s, go, a, b, bid } = setup();
+  const teamA = s.teams.find((t) => t.id === a.teamId);
+  assert.equal(await checkPinAsync(teamA, 'secret1'), true);
+  assert.equal(await checkPinAsync(teamA, 'wrong99'), false);
+  const sessA = { role: 'captain', teamId: teamA.id, salt: teamA.salt };
+  assert.equal(isValidSession(s, sessA), true);
+  assert.equal(isValidSession(s, admin), true);
+  go({ type: 'setPin', teamId: teamA.id, pin: 'newpass1' });
+  assert.equal(isValidSession(s, sessA), false);
+
+  go({ type: 'start', playerId: s.players[0].id });
+  bid(a);
+  go({ type: 'sell', teamId: a.teamId, price: 100 });
+  const v = view(s, null);
+  const ta = v.teams.find((t) => t.id === a.teamId);
+  const tb = v.teams.find((t) => t.id === b.teamId);
+  assert.equal(ta.purse, 900);
+  assert.equal(ta.count, 1);
+  assert.equal(ta.maxBid, 800);
+  assert.equal(tb.purse, 1000);
+  assert.equal(tb.count, 0);
+  assert.equal(tb.maxBid, 800);
 });
