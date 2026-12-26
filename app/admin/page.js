@@ -1,4 +1,5 @@
 'use client';
+import { useState } from 'react';
 import useAuction from '../../components/useAuction';
 import { Header, Stage, Teams, Login, BidTimer, useCountdown, points } from '../../components/Auction';
 
@@ -26,7 +27,17 @@ export default function Admin() {
 function Desk({ data, offset, act, run, submit }) {
   const { current: c, players, teams, settings } = data;
   const locked = !!c || players.some((p) => p.teamId);
-  const waiting = players.filter((p) => p.status !== 'sold' && p.id !== c?.playerId);
+  const pool = players.filter((p) => p.status !== 'sold' && p.id !== c?.playerId);
+  const waitingCount = pool.filter((p) => p.status === 'waiting').length;
+  const unsoldCount = pool.filter((p) => p.status === 'unsold').length;
+  const [filter, setFilter] = useState('all');
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const visible = pool.filter((p) => {
+    if (filter !== 'all' && p.status !== filter) return false;
+    if (!q) return true;
+    return p.name.toLowerCase().includes(q) || (p.role || '').toLowerCase().includes(q);
+  });
   const leftMs = useCountdown(c?.endsAt, offset);
   return (
     <>
@@ -63,17 +74,59 @@ function Desk({ data, offset, act, run, submit }) {
           </label>
           <button className="btn" style={{ marginTop: 10 }}>Add players</button>
         </form>
-        <ul className="list" style={{ marginTop: 14 }}>
-          {waiting.map((p) => (
-            <li key={p.id}>
-              <span>{p.name} <span className="muted">{p.role}{p.status === 'unsold' ? ' (unsold)' : ''}</span></span>
-              <span className="row">
-                <button className="btn small" disabled={!!c} onClick={() => act({ type: 'start', playerId: p.id })}>Start bidding</button>
-                <button className="btn small" onClick={() => window.confirm(`Remove ${p.name}?`) && act({ type: 'removePlayer', playerId: p.id })}>Remove</button>
-              </span>
-            </li>
-          ))}
-        </ul>
+        {pool.length > 0 && (
+          <div className="admin-pool">
+            <div className="pool-toolbar">
+              <div className="pool-tabs" role="group" aria-label="Filter players">
+                {[['all', `All (${pool.length})`], ['waiting', `Waiting (${waitingCount})`], ['unsold', `Unsold (${unsoldCount})`]].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`tab${filter === key ? ' active' : ''}`}
+                    aria-pressed={filter === key}
+                    onClick={() => setFilter(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="search"
+                className="pool-search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search name or role…"
+                aria-label="Search players"
+              />
+            </div>
+            {visible.length === 0 ? (
+              <p className="muted" style={{ padding: '14px 4px' }}>No matching players.</p>
+            ) : (
+              <div className="player-scroll">
+                <ol className="admin-list">
+                  {visible.map((p, i) => (
+                    <li key={p.id}>
+                      <span className="admin-player">
+                        <span className="player-num">{i + 1}</span>
+                        <span className="player-info">
+                          <span className="player-name">{p.name}</span>
+                          <span className="muted player-role">
+                            {p.role || 'Player'}
+                            {p.status === 'unsold' && <span className="status-tag">Unsold</span>}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="row admin-actions">
+                        <button className="btn small" disabled={!!c} onClick={() => act({ type: 'start', playerId: p.id })}>Start bidding</button>
+                        <button className="btn small" onClick={() => window.confirm(`Remove ${p.name}?`) && act({ type: 'removePlayer', playerId: p.id })}>Remove</button>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="panel">
