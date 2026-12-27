@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyState, apply, view, maxBid, purse, division, checkPinAsync, isValidSession } from '../lib/rules.js';
+import { buildTeamPdf, isAuctionDone, safeFilename } from '../lib/teamPdf.js';
 
 const admin = { role: 'admin' };
 function setup() {
@@ -148,4 +149,27 @@ test('divides total players evenly across teams with no manual limit', () => {
   // Team 3 (at 0 < min=2) can still bid cleanly
   go({ type: 'bid', playerId: s.players[idx].id, amount: 100 }, caps[3]);
   assert.equal(s.current.teamId, caps[3].teamId);
+});
+
+test('captain team PDF is available only after auction finishes and emits valid PDF 1.4', () => {
+  const { s, go, a, b, bid } = setup();
+  // Not done while players are waiting
+  assert.equal(isAuctionDone(s), false);
+  // Sell all 6 players across both teams
+  for (let i = 0; i < s.players.length; i++) {
+    go({ type: 'start', playerId: s.players[i].id });
+    bid(i % 2 === 0 ? a : b);
+    go({ type: 'sell', teamId: (i % 2 === 0 ? a : b).teamId, price: 100 });
+  }
+  assert.equal(isAuctionDone(s), true);
+
+  const teamA = s.teams.find((t) => t.id === a.teamId);
+  const myPlayers = s.players.filter((p) => p.teamId === teamA.id);
+  const pdf = buildTeamPdf({ team: teamA, players: myPlayers, purseLeft: purse(s, teamA.id), totalSpent: 300 });
+  const text = pdf.toString('latin1');
+  assert.ok(text.startsWith('%PDF-1.4'));
+  assert.ok(text.includes('%%EOF'));
+  assert.ok(text.includes('Tigers'));
+  assert.ok(text.includes(myPlayers[0].name));
+  assert.equal(safeFilename('Tigers XI!'), 'tigers-xi-squad.pdf');
 });

@@ -8,6 +8,9 @@ export default function Captain() {
   const c = data?.current;
   const leftMs = useCountdown(c?.endsAt, offset);
   const timeUp = !!c?.endsAt && leftMs !== null && leftMs <= 0;
+  const auctionDone = Boolean(
+    data && !c && data.players.length > 0 && !data.players.some((p) => p.status === 'waiting')
+  );
 
   let why = '';
   if (team && c) {
@@ -41,6 +44,17 @@ export default function Captain() {
               )}
             </Stage>
             <Teams data={data} onlyTeamId={team.id} />
+            {auctionDone && (
+              <section className="panel" style={{ marginTop: 20 }}>
+                <div className="row left">
+                  <div style={{ marginRight: 'auto' }}>
+                    <h3 style={{ marginBottom: 4 }}>Auction complete</h3>
+                    <p className="muted">Download your final squad sheet as a PDF.</p>
+                  </div>
+                  <a className="btn main" href="/api/team-pdf">Download team PDF</a>
+                </div>
+              </section>
+            )}
           </>
         )}
       </main>
