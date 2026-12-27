@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyState, apply, view, maxBid, purse, division, checkPinAsync, isValidSession } from '../lib/rules.js';
+import { emptyState, apply, view, maxBid, purse, division, checkPinAsync, isValidSession, buildRoundRobin } from '../lib/rules.js';
 import { buildTeamPdf, isAuctionDone, safeFilename } from '../lib/teamPdf.js';
 
 const admin = { role: 'admin' };
@@ -213,4 +213,46 @@ test('match schedule supports multiple matches on same date and stays hidden unt
 
   go({ type: 'clearFixtures' });
   assert.deepEqual(view(s, admin).fixtures, []);
+});
+
+test('auto-generated round-robin fixtures pair every team once and respect auction visibility', () => {
+  for (const count of [2, 3, 4, 5]) {
+    const ids = Array.from({ length: count }, (_, i) => `T${i + 1}`);
+    const pairs = buildRoundRobin(ids);
+    assert.equal(pairs.length, (count * (count - 1)) / 2);
+    const seen = new Set();
+    for (const [a, b] of pairs) {
+      assert.notEqual(a, b);
+      const key = [a, b].sort().join('|');
+      assert.equal(seen.has(key), false, `duplicate pair ${key}`);
+      seen.add(key);
+    }
+  }
+
+  const s = emptyState();
+  const go = (x, u = admin) => apply(s, x, u);
+  go({ type: 'addTeam', name: 'Tigers', captain: 'A', username: 'tigers', pin: 'secret1' });
+  assert.throws(() => go({ type: 'generateFixtures' }), /at least two teams/i);
+
+  go({ type: 'addTeam', name: 'Lions', captain: 'B', username: 'lions', pin: 'secret2' });
+  go({ type: 'addTeam', name: 'Eagles', captain: 'C', username: 'eagles', pin: 'secret3' });
+  go({ type: 'addTeam', name: 'Hawks', captain: 'D', username: 'hawks', pin: 'secret4' });
+  go({ type: 'addPlayers', list: 'Ravi, bat' });
+  const capA = { role: 'captain', teamId: s.teams[0].id };
+
+  assert.throws(() => go({ type: 'generateFixtures', date: '2027-01-15' }, capA), /admin/i);
+  assert.throws(() => go({ type: 'generateFixtures', date: '2027-02-30' }), /valid match date/i);
+
+  go({ type: 'generateFixtures', date: '2027-01-15', shuffle: false });
+  const generated = view(s, admin).fixtures;
+  assert.equal(generated.length, 6);
+  assert.ok(generated.every((f) => f.date === '2027-01-15'));
+
+  assert.deepEqual(view(s, null).fixtures, []);
+  assert.deepEqual(view(s, capA).fixtures, []);
+
+  go({ type: 'start', playerId: s.players[0].id });
+  go({ type: 'unsold' });
+  assert.equal(view(s, null).fixtures.length, 6);
+  assert.equal(view(s, capA).fixtures.length, 6);
 });
