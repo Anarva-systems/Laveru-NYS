@@ -173,3 +173,44 @@ test('captain team PDF is available only after auction finishes and emits valid 
   assert.ok(text.includes(myPlayers[0].name));
   assert.equal(safeFilename('Tigers XI!'), 'tigers-xi-squad.pdf');
 });
+
+test('match schedule supports multiple matches on same date and stays hidden until auction ends', () => {
+  const s = emptyState();
+  const admin = { role: 'admin' };
+  const go = (x, u = admin) => apply(s, x, u);
+  go({ type: 'addTeam', name: 'Tigers', captain: 'A', username: 'tigers', pin: 'secret1' });
+  go({ type: 'addTeam', name: 'Lions', captain: 'B', username: 'lions', pin: 'secret2' });
+  go({ type: 'addTeam', name: 'Eagles', captain: 'C', username: 'eagles', pin: 'secret3' });
+  go({ type: 'addTeam', name: 'Hawks', captain: 'D', username: 'hawks', pin: 'secret4' });
+  go({ type: 'addPlayers', list: 'Ravi, bat' });
+  const [tA, tB, tC, tD] = s.teams;
+  const capA = { role: 'captain', teamId: tA.id };
+
+  assert.throws(() => go({ type: 'addFixture', teamAId: tA.id, teamBId: tB.id }, capA), /admin/i);
+  assert.throws(() => go({ type: 'addFixture', teamAId: tA.id, teamBId: tA.id }), /two different/i);
+  assert.throws(() => go({ type: 'addFixture', teamAId: tA.id, teamBId: tB.id, date: '2027-02-30' }), /valid match date/i);
+
+  go({ type: 'addFixture', teamAId: tA.id, teamBId: tB.id, date: '2027-01-15' });
+  go({ type: 'addFixture', teamAId: tC.id, teamBId: tD.id, date: '2027-01-15' });
+  const list = view(s, admin).fixtures;
+  assert.equal(list.length, 2);
+  assert.deepEqual(view(s, null).fixtures, []);
+  assert.deepEqual(view(s, capA).fixtures, []);
+
+  go({ type: 'start', playerId: s.players[0].id });
+  go({ type: 'unsold' });
+  assert.equal(view(s, null).auctionDone, true);
+  assert.equal(view(s, null).fixtures.length, 2);
+  assert.equal(view(s, capA).fixtures.length, 2);
+
+  go({ type: 'removeFixture', fixtureId: list[0].id });
+  assert.equal(view(s, null).fixtures.length, 1);
+  assert.equal(view(s, null).fixtures[0].teamAId, tC.id);
+
+  go({ type: 'addFixture', teamAId: tA.id, teamBId: tB.id, date: '2027-01-15' });
+  go({ type: 'removeTeam', teamId: tA.id });
+  assert.equal(view(s, admin).fixtures.length, 1);
+
+  go({ type: 'clearFixtures' });
+  assert.deepEqual(view(s, admin).fixtures, []);
+});

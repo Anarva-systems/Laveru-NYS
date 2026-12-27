@@ -1,6 +1,7 @@
 'use client';
 import useAuction from '../../components/useAuction';
 import { Header, Stage, Teams, Login, BidTimer, useCountdown, points } from '../../components/Auction';
+import { MatchScheduleCard } from '../../components/MatchSchedule';
 
 export default function Captain() {
   const { data, offset, message, act, run } = useAuction();
@@ -32,6 +33,7 @@ export default function Captain() {
               <span>{points(team.purse)} left. Highest you can bid: {points(Math.max(0, team.maxBid))}</span>
               <button className="btn small" onClick={() => run('/api/logout', {})}>Log out</button>
             </div>
+            <MatchScheduleCard data={data} />
             <Stage data={data}>
               {c && (
                 <>

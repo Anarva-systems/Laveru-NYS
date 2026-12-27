@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import useAuction from '../../components/useAuction';
 import { Header, Stage, Teams, Login, BidTimer, useCountdown, points } from '../../components/Auction';
+import { MatchScheduleSetup } from '../../components/MatchSchedule';
 
 export default function Admin() {
   const { data, offset, message, act, run } = useAuction();
@@ -45,6 +46,8 @@ function Desk({ data, offset, act, run, submit }) {
         <h2 style={{ margin: 0, marginRight: 'auto' }}>Auction desk</h2>
         <button className="btn small" onClick={() => run('/api/logout', {})}>Log out</button>
       </div>
+
+      <MatchScheduleSetup data={data} act={act} />
 
       <Stage data={data}>
         {c && (

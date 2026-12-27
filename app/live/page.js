@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import useAuction from '../../components/useAuction';
 import { Header, Stage, Teams } from '../../components/Auction';
+import { MatchScheduleCard } from '../../components/MatchSchedule';
 
 function PlayerPool({ title, players, query, emptyText, accent }) {
   const q = query.trim().toLowerCase();
@@ -47,6 +48,7 @@ export default function Live() {
         {message && <p className="msg" role="alert">{message}</p>}
         {!data ? <p>Loading…</p> : (
           <>
+            <MatchScheduleCard data={data} />
             <Stage data={data} />
             <Teams data={data} showPurse={false} />
             <div className="pool-section">
