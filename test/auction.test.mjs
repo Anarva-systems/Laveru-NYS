@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyState, apply, view, maxBid, purse, division, checkPinAsync, isValidSession, buildRoundRobin } from '../lib/rules.js';
+import { emptyState, apply, view, maxBid, purse, division, checkPinAsync, isValidSession, buildUniquePairings } from '../lib/rules.js';
 import { buildTeamPdf, isAuctionDone, safeFilename } from '../lib/teamPdf.js';
 
 const admin = { role: 'admin' };
@@ -215,17 +215,18 @@ test('match schedule supports multiple matches on same date and stays hidden unt
   assert.deepEqual(view(s, admin).fixtures, []);
 });
 
-test('auto-generated round-robin fixtures pair every team once and respect auction visibility', () => {
-  for (const count of [2, 3, 4, 5]) {
+test('auto-generated fixtures pair each team only once and respect auction visibility', () => {
+  for (const count of [2, 3, 4, 5, 6]) {
     const ids = Array.from({ length: count }, (_, i) => `T${i + 1}`);
-    const pairs = buildRoundRobin(ids);
-    assert.equal(pairs.length, (count * (count - 1)) / 2);
-    const seen = new Set();
+    const pairs = buildUniquePairings(ids, { shuffle: false });
+    assert.equal(pairs.length, Math.floor(count / 2));
+    const seenTeams = new Set();
     for (const [a, b] of pairs) {
       assert.notEqual(a, b);
-      const key = [a, b].sort().join('|');
-      assert.equal(seen.has(key), false, `duplicate pair ${key}`);
-      seen.add(key);
+      assert.equal(seenTeams.has(a), false, `team ${a} appeared twice`);
+      assert.equal(seenTeams.has(b), false, `team ${b} appeared twice`);
+      seenTeams.add(a);
+      seenTeams.add(b);
     }
   }
 
@@ -245,14 +246,16 @@ test('auto-generated round-robin fixtures pair every team once and respect aucti
 
   go({ type: 'generateFixtures', date: '2027-01-15', shuffle: false });
   const generated = view(s, admin).fixtures;
-  assert.equal(generated.length, 6);
+  assert.equal(generated.length, 2);
   assert.ok(generated.every((f) => f.date === '2027-01-15'));
+  const used = new Set(generated.flatMap((f) => [f.teamAId, f.teamBId]));
+  assert.equal(used.size, 4);
 
   assert.deepEqual(view(s, null).fixtures, []);
   assert.deepEqual(view(s, capA).fixtures, []);
 
   go({ type: 'start', playerId: s.players[0].id });
   go({ type: 'unsold' });
-  assert.equal(view(s, null).fixtures.length, 6);
-  assert.equal(view(s, capA).fixtures.length, 6);
+  assert.equal(view(s, null).fixtures.length, 2);
+  assert.equal(view(s, capA).fixtures.length, 2);
 });

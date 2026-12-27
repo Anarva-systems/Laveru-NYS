@@ -130,13 +130,11 @@ export function MatchScheduleSetup({ data, act }) {
             type="button"
             className="btn"
             onClick={() => {
-              const total = (teams.length * (teams.length - 1)) / 2;
-              if (total > 50) return window.alert('Too many teams for automatic schedule (max 50 matches).');
-              if (fixtures.length > 0 && !window.confirm(`Replace the current ${fixtures.length} match(es) with ${total} auto-generated matches?`)) return;
+              if (fixtures.length > 0 && !window.confirm('Replace the current schedule with auto-generated matches?')) return;
               act({ type: 'generateFixtures', date, shuffle: true });
             }}
           >
-            Auto-generate ({(teams.length * (teams.length - 1)) / 2} matches)
+            Auto-generate
           </button>
         </form>
       )}
