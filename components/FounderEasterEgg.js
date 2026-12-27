@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { createTripleTapDetector } from '../lib/tripleTap';
+import Link from 'next/link';
+import { createLongPressDetector } from '../lib/longPress';
 import styles from './FounderEasterEgg.module.css';
 
 const INTERACTIVE_SELECTOR =
@@ -63,31 +64,27 @@ const SOCIAL_LINKS = [
   },
 ];
 
-// Three clean taps in the same spot within 900ms (max 450ms apart) on non-interactive space.
+// Long-press (700ms) on non-interactive space opens the developer card.
 export default function FounderEasterEgg() {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
     if (isOpen) return;
 
-    const detector = createTripleTapDetector();
+    const detector = createLongPressDetector(() => setIsOpen(true));
     const isIgnored = (target) => target instanceof Element && Boolean(target.closest(INTERACTIVE_SELECTOR));
-    const toPoint = (e) => ({
+
+    const handleDown = (e) => detector.onPointerDown({
       pointerId: e.pointerId,
       isPrimary: e.isPrimary,
       pointerType: e.pointerType,
       button: e.button,
       x: e.clientX,
       y: e.clientY,
-      time: performance.now(),
       ignored: isIgnored(e.target),
     });
-
-    const handleDown = (e) => detector.onPointerDown(toPoint(e));
     const handleMove = (e) => detector.onPointerMove({ pointerId: e.pointerId, x: e.clientX, y: e.clientY });
-    const handleUp = (e) => {
-      if (detector.onPointerUp(toPoint(e))) setIsOpen(true);
-    };
+    const handleUp = (e) => detector.onPointerUp({ pointerId: e.pointerId });
     const handleCancel = () => detector.onPointerCancel();
     const handleReset = () => detector.reset();
 
@@ -100,6 +97,7 @@ export default function FounderEasterEgg() {
     document.addEventListener('visibilitychange', handleReset);
 
     return () => {
+      detector.reset();
       window.removeEventListener('pointerdown', handleDown);
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
@@ -167,6 +165,11 @@ export default function FounderEasterEgg() {
                 </a>
               ))}
             </div>
+
+            <Link href="/admin" className={styles.adminLink} onClick={() => setIsOpen(false)}>
+              <span>Admin access</span>
+              <span aria-hidden="true">→</span>
+            </Link>
 
             <div className={styles.footer}>
               <a className={styles.id} href="tel:7989909756">Ph no: 7989-9097-56</a>

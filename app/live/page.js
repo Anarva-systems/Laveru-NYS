@@ -48,7 +48,7 @@ export default function Live() {
         {!data ? <p>Loading…</p> : (
           <>
             <Stage data={data} />
-            <Teams data={data} />
+            <Teams data={data} showPurse={false} />
             <div className="pool-section">
               {showSearch && (
                 <div className="pool-search-wrap">

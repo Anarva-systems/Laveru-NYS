@@ -13,7 +13,7 @@ export default function Captain() {
   if (team && c) {
     if (timeUp) why = 'Time is up for this player.';
     else if (c.teamId === team.id) why = 'You have the highest bid.';
-    else if (team.count >= data.settings.squadSize) why = 'Your team is full.';
+    else if (team.full) why = 'Your team already has its full share of players.';
     else if (c.next > team.maxBid) why = 'This bid is more than you can spend.';
   }
 
@@ -40,7 +40,7 @@ export default function Captain() {
                 </>
               )}
             </Stage>
-            <Teams data={data} />
+            <Teams data={data} onlyTeamId={team.id} />
           </>
         )}
       </main>

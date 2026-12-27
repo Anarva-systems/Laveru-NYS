@@ -141,7 +141,13 @@ function Desk({ data, offset, act, run, submit }) {
         <ul className="list" style={{ marginTop: 14 }}>
           {teams.map((t) => (
             <li key={t.id}>
-              <span>{t.name} <span className="muted">{t.captain}, username {t.username}</span></span>
+              <span>
+                {t.name}{' '}
+                <span className="muted">
+                  {t.captain}, username {t.username} · {points(t.purse)} left
+                  {t.bonus > 0 ? ` (+${points(t.bonus)} added)` : ''}
+                </span>
+              </span>
               <span className="row">
                 <button className="btn small" onClick={() => { const pin = window.prompt(`New password for ${t.captain}`); if (pin) act({ type: 'setPin', teamId: t.id, pin }); }}>Change password</button>
                 <button className="btn small" onClick={() => window.confirm(`Remove ${t.name}?`) && act({ type: 'removeTeam', teamId: t.id })}>Remove</button>
@@ -150,6 +156,27 @@ function Desk({ data, offset, act, run, submit }) {
           ))}
         </ul>
       </section>
+
+      {teams.length > 0 && (
+        <section className="panel">
+          <h2>Add coins to a captain</h2>
+          <form className="form" onSubmit={submit('addCoins')}>
+            <label>Team / captain
+              <select name="teamId" required defaultValue="">
+                <option value="" disabled>Select a team…</option>
+                {teams.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name} — {t.captain} ({points(t.purse)} left)</option>
+                ))}
+              </select>
+            </label>
+            <label>Coins to add
+              <input name="amount" type="number" inputMode="numeric" min="1" required placeholder="e.g. 500" />
+            </label>
+            <button className="btn">Add coins</button>
+          </form>
+          <p className="muted" style={{ marginTop: 8 }}>Adds extra points only to the selected captain&apos;s team balance immediately.</p>
+        </section>
+      )}
 
       <section className="panel">
         <h2>Bidding timer</h2>
@@ -165,12 +192,17 @@ function Desk({ data, offset, act, run, submit }) {
       <section className="panel">
         <h2>Rules</h2>
         <form className="form" key={JSON.stringify(settings)} onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)); act({ type: 'settings', ...f }); }}>
-          {[['budget', 'Points per team'], ['basePrice', 'Base price'], ['increment', 'Bid step'], ['squadSize', 'Players per team']].map(([name, label]) => (
+          {[['budget', 'Points per team'], ['basePrice', 'Base price'], ['increment', 'Bid step']].map(([name, label]) => (
             <label key={name}>{label}<input name={name} type="number" inputMode="numeric" min="1" defaultValue={settings[name]} disabled={locked} required /></label>
           ))}
           <button className="btn" disabled={locked}>Save rules</button>
         </form>
-        <p className="muted">Each team must keep {points(settings.basePrice)} for every place still empty. Rules lock after the first sale.</p>
+        <p className="muted" style={{ marginTop: 8 }}>
+          {data.division?.teams > 0 && data.division?.total > 0
+            ? `No fixed team limit: ${data.division.total} players ÷ ${data.division.teams} teams = ${data.division.min === data.division.max ? data.division.max : `${data.division.min}–${data.division.max}`} players per team.`
+            : 'No fixed team limit: total players are divided evenly across all teams automatically.'}{' '}
+          Each team keeps {points(settings.basePrice)} for every remaining base slot. Rules lock after the first sale.
+        </p>
       </section>
 
       <Teams data={data} />

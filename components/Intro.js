@@ -23,11 +23,15 @@ export default function Intro() {
 
   if (scene === 2) return null;
   const next = () => setScene((s) => s + 1);
+  const skipAll = () => setScene(2);
   return (
     <div className="intro">
       <canvas ref={canvas} tabIndex={0} autoFocus onClick={next}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); next(); } }}
-        role="img" aria-label="Opening animation: a handloom, then a cricket shot and the Laveru NYS logo. Tap or press Enter to skip." />
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); skipAll(); } }}
+        role="img" aria-label="Opening animation: a handloom, then a cricket shot and the Laveru NYS logo. Use the Skip button or press Enter to skip." />
+      <button type="button" className="btn intro-skip" onClick={skipAll} aria-label="Skip opening animation">
+        Skip <span aria-hidden="true">→</span>
+      </button>
     </div>
   );
 }

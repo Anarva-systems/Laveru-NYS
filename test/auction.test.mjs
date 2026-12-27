@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyState, apply, view, maxBid, purse, checkPinAsync, isValidSession } from '../lib/rules.js';
+import { emptyState, apply, view, maxBid, purse, division, checkPinAsync, isValidSession } from '../lib/rules.js';
 
 const admin = { role: 'admin' };
 function setup() {
   const s = emptyState();
   const go = (a, u = admin) => apply(s, a, u);
-  go({ type: 'settings', budget: 1000, basePrice: 100, increment: 100, squadSize: 3 });
+  go({ type: 'settings', budget: 1000, basePrice: 100, increment: 100 });
   go({ type: 'addTeam', name: 'Tigers', captain: 'A', username: 'tigers', pin: 'secret1' });
   go({ type: 'addTeam', name: 'Lions', captain: 'B', username: 'lions', pin: 'secret2' });
-  go({ type: 'addPlayers', list: 'Ravi, batter\nSuresh, bowler' });
+  go({ type: 'addPlayers', list: 'Ravi, batter\nSuresh, bowler\nKiran, all-rounder\nManoj, batter\nVijay, bowler\nArun, keeper' });
   const [a, b] = s.teams.map((t) => ({ role: 'captain', teamId: t.id }));
   const bid = (u) => { const c = view(s, u).current; go({ type: 'bid', playerId: c.playerId, amount: c.next }, u); };
   return { s, go, a, b, bid };
@@ -88,13 +88,64 @@ test('async pin check, session revocation, and single-pass view stats', async ()
   go({ type: 'start', playerId: s.players[0].id });
   bid(a);
   go({ type: 'sell', teamId: a.teamId, price: 100 });
-  const v = view(s, null);
-  const ta = v.teams.find((t) => t.id === a.teamId);
-  const tb = v.teams.find((t) => t.id === b.teamId);
-  assert.equal(ta.purse, 900);
+
+  // Public view hides all team coin balances and global budget.
+  const vPublic = view(s, null);
+  assert.equal(vPublic.settings.budget, undefined);
+  assert.equal(vPublic.teams.find((t) => t.id === a.teamId).purse, undefined);
+  assert.equal(vPublic.teams.find((t) => t.id === b.teamId).maxBid, undefined);
+
+  // Captain view shows coins only for their own team.
+  const vCapA = view(s, a);
+  assert.equal(vCapA.settings.budget, undefined);
+  assert.equal(vCapA.teams.find((t) => t.id === a.teamId).purse, 900);
+  assert.equal(vCapA.teams.find((t) => t.id === a.teamId).maxBid, 800);
+  assert.equal(vCapA.teams.find((t) => t.id === b.teamId).purse, undefined);
+  assert.equal(vCapA.teams.find((t) => t.id === b.teamId).maxBid, undefined);
+
+  // Admin can add coins to a single captain only.
+  assert.throws(() => go({ type: 'addCoins', teamId: a.teamId, amount: 500 }, a), /Only the admin/);
+  go({ type: 'addCoins', teamId: a.teamId, amount: 500 });
+  const vAdmin = view(s, admin);
+  const ta = vAdmin.teams.find((t) => t.id === a.teamId);
+  const tb = vAdmin.teams.find((t) => t.id === b.teamId);
+  assert.equal(vAdmin.settings.budget, 1000);
+  assert.equal(ta.bonus, 500);
+  assert.equal(ta.purse, 1400);
   assert.equal(ta.count, 1);
-  assert.equal(ta.maxBid, 800);
+  assert.equal(ta.maxBid, 1300);
+  assert.equal(tb.bonus, 0);
   assert.equal(tb.purse, 1000);
   assert.equal(tb.count, 0);
   assert.equal(tb.maxBid, 800);
+});
+
+test('divides total players evenly across teams with no manual limit', () => {
+  const s = emptyState();
+  const go = (a, u = admin) => apply(s, a, u);
+  go({ type: 'settings', budget: 5000, basePrice: 100, increment: 100 });
+  for (let i = 1; i <= 4; i++) go({ type: 'addTeam', name: `Team ${i}`, captain: `C${i}`, username: `t${i}`, pin: 'secret1' });
+  const list = Array.from({ length: 10 }, (_, i) => `P${i + 1}, batter`).join('\n');
+  go({ type: 'addPlayers', list });
+  // 10 players / 4 teams => min 2, max 3, extra 2
+  assert.deepEqual(division(s), { total: 10, teams: 4, min: 2, max: 3, extra: 2 });
+
+  const caps = s.teams.map((t) => ({ role: 'captain', teamId: t.id }));
+  // Assign 3, 3, 2 players to teams 0, 1, 2 (both extra slots now used)
+  let idx = 0;
+  for (const [ti, count] of [[0, 3], [1, 3], [2, 2]]) {
+    for (let k = 0; k < count; k++) {
+      s.players[idx].status = 'sold';
+      s.players[idx].teamId = s.teams[ti].id;
+      s.players[idx].price = 100;
+      idx++;
+    }
+  }
+  go({ type: 'start', playerId: s.players[idx].id });
+  // Team 2 (at min=2) cannot take a 3rd player because teams 0 & 1 already took the 2 extra slots
+  assert.throws(() => go({ type: 'bid', playerId: s.players[idx].id, amount: 100 }, caps[2]), /full share/);
+  assert.equal(view(s, caps[2]).teams[2].full, true);
+  // Team 3 (at 0 < min=2) can still bid cleanly
+  go({ type: 'bid', playerId: s.players[idx].id, amount: 100 }, caps[3]);
+  assert.equal(s.current.teamId, caps[3].teamId);
 });

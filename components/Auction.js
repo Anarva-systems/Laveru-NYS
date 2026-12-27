@@ -76,22 +76,40 @@ export function Stage({ data, children }) {
   );
 }
 
-export function Teams({ data }) {
-  if (!data.teams.length) return <p className="muted">No teams yet. The admin adds them first.</p>;
+const teamShareLabel = (div) => {
+  if (!div || !div.teams || !div.total) return '';
+  return div.min === div.max ? `of ${div.max}` : `(target ${div.min}–${div.max})`;
+};
+
+export function Teams({ data, onlyTeamId = null, showPurse = true }) {
+  const list = onlyTeamId ? data.teams.filter((t) => t.id === onlyTeamId) : data.teams;
+  const share = teamShareLabel(data.division);
+  if (!list.length) return <p className="muted">No teams yet. The admin adds them first.</p>;
   return (
     <section>
-      <h2>Teams</h2>
+      <h2>{onlyTeamId ? 'Your team' : 'Teams'}</h2>
       <div className="teams">
-        {data.teams.map((t) => (
-          <article className="team" key={t.id}>
-            <h3>{t.name}</h3>
-            <p className="muted">Captain: {t.captain}</p>
-            <p>{points(t.purse)} left, {t.count} of {data.settings.squadSize} players</p>
-            <ul className="list">
-              {data.players.filter((p) => p.teamId === t.id).map((p) => <li key={p.id}><span>{p.name}</span><span>{points(p.price)}</span></li>)}
-            </ul>
-          </article>
-        ))}
+        {list.map((t) => {
+          const canShowPurse = showPurse && typeof t.purse === 'number';
+          return (
+            <article className="team" key={t.id}>
+              <h3>{t.name}</h3>
+              <p className="muted">Captain: {t.captain}</p>
+              <p>
+                {canShowPurse ? `${points(t.purse)} left, ` : ''}
+                {t.count}{share ? ` ${share}` : ''} players
+              </p>
+              <ul className="list">
+                {data.players.filter((p) => p.teamId === t.id).map((p) => (
+                  <li key={p.id}>
+                    <span>{p.name}</span>
+                    {canShowPurse && <span>{points(p.price)}</span>}
+                  </li>
+                ))}
+              </ul>
+            </article>
+          );
+        })}
       </div>
     </section>
   );
